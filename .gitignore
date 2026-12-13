@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# builds
+.next/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+# env and secrets
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+supabase/signing_keys.json
+# os
+.DS_Store
