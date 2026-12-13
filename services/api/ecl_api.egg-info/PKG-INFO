@@ -1,0 +1,17 @@
+Metadata-Version: 2.4
+Name: ecl-api
+Version: 0.1.0
+Summary: ECL Intelligence API service (Phase 1: foundation)
+Requires-Python: >=3.12
+Requires-Dist: fastapi>=0.115
+Requires-Dist: uvicorn[standard]>=0.32
+Requires-Dist: asyncpg>=0.30
+Requires-Dist: pyjwt[crypto]>=2.10
+Requires-Dist: httpx>=0.28
+Requires-Dist: pydantic-settings>=2.6
+Requires-Dist: python-multipart>=0.0.18
+Requires-Dist: email-validator>=2.2
+Provides-Extra: test
+Requires-Dist: pytest>=8.3; extra == "test"
+Requires-Dist: pytest-asyncio>=0.24; extra == "test"
+Requires-Dist: ruff>=0.8; extra == "test"

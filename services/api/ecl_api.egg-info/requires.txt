@@ -1,0 +1,13 @@
+fastapi>=0.115
+uvicorn[standard]>=0.32
+asyncpg>=0.30
+pyjwt[crypto]>=2.10
+httpx>=0.28
+pydantic-settings>=2.6
+python-multipart>=0.0.18
+email-validator>=2.2
+
+[test]
+pytest>=8.3
+pytest-asyncio>=0.24
+ruff>=0.8

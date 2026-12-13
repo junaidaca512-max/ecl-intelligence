@@ -117,6 +117,8 @@ select throws_ok($$insert into app.entities (tenant_id, client_id, legal_name, j
                    values ('10000000-0000-4000-a000-000000000001', '20000000-0000-4000-a000-000000000001', 'X', 'AE', 'AED', 12)$$,
                  '42501', null, 'preparer cannot create entities (manager or admin only)');
 select is((select count(*)::int from app.audit_log), 0, 'preparer cannot read the audit log');
+select is((select count(*)::int from app.profiles where user_id = '00000000-0000-4000-a000-0000000000e1'), 1,
+          'preparer can read a colleague''s profile name');
 reset role;
 
 -- Other user, engaged on Client Two only
@@ -153,6 +155,9 @@ select tests.login('00000000-0000-4000-a000-0000000000a1', 'aal2');
 set local role authenticated;
 select is((select count(*)::int from app.clients), 2, 'tenant admin sees both client records of the tenant');
 select is((select count(*)::int from app.entities), 0, 'with ethical walls on, tenant admin sees no client entities');
+select throws_ok($$insert into app.entities (tenant_id, client_id, legal_name, jurisdiction, functional_currency, fiscal_year_end_month)
+                   values ('10000000-0000-4000-a000-000000000001', '20000000-0000-4000-a000-000000000001', 'Walled', 'AE', 'AED', 12)$$,
+                 '42501', null, 'with ethical walls on, tenant admin cannot add client data without an engagement role');
 reset role;
 update app.tenants set admins_see_all_clients = true where id = '10000000-0000-4000-a000-000000000001';
 select tests.login('00000000-0000-4000-a000-0000000000a1', 'aal2');

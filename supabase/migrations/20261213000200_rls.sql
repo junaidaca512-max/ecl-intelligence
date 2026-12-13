@@ -123,11 +123,17 @@ create policy tenant_update on app.tenants for update to authenticated
 -- Tenants are created only by app.create_organisation().
 
 -- Profiles: own profile, plus colleagues sharing an active tenant.
-create policy profile_read on app.profiles for select to authenticated using (
-  user_id = auth.uid() or exists (
-    select 1 from app.tenant_memberships a
-    join app.tenant_memberships b on a.tenant_id = b.tenant_id
-    where a.user_id = auth.uid() and a.status = 'active' and b.user_id = profiles.user_id));
+create or replace function private.shares_tenant(p_user uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from app.tenant_memberships a
+                 join app.tenant_memberships b on a.tenant_id = b.tenant_id
+                 where a.user_id = auth.uid() and a.status = 'active' and b.user_id = p_user);
+$$;
+revoke all on function private.shares_tenant(uuid) from public, anon;
+grant execute on function private.shares_tenant(uuid) to authenticated;
+
+create policy profile_read on app.profiles for select to authenticated
+  using (user_id = auth.uid() or private.shares_tenant(user_id));
 create policy profile_insert on app.profiles for insert to authenticated
   with check (user_id = auth.uid());
 create policy profile_update on app.profiles for update to authenticated
@@ -153,11 +159,16 @@ create policy client_update on app.clients for update to authenticated
 -- Entities: client data. Readable with client access; written by tenant admins or engagement managers.
 create policy entity_read on app.entities for select to authenticated
   using (private.has_client_access(client_id));
+-- Under ethical walls an admin without an engagement role cannot see client data, so entity writes
+-- need client access too: managers, or admins in tenants where admins see all clients.
 create policy entity_insert on app.entities for insert to authenticated
-  with check (private.is_tenant_admin(tenant_id) or private.is_client_manager(client_id));
+  with check (private.is_client_manager(client_id)
+              or (private.is_tenant_admin(tenant_id) and private.has_client_access(client_id)));
 create policy entity_update on app.entities for update to authenticated
-  using (private.is_tenant_admin(tenant_id) or private.is_client_manager(client_id))
-  with check (private.is_tenant_admin(tenant_id) or private.is_client_manager(client_id));
+  using (private.is_client_manager(client_id)
+         or (private.is_tenant_admin(tenant_id) and private.has_client_access(client_id)))
+  with check (private.is_client_manager(client_id)
+              or (private.is_tenant_admin(tenant_id) and private.has_client_access(client_id)));
 
 -- Engagements
 create policy engagement_read on app.engagements for select to authenticated
