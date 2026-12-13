@@ -24,7 +24,7 @@ test.beforeAll(async () => {
   s.outsider = await createUser("out", "E2E Outsider", true);
 });
 
-test("AC1 an administrator onboards with MFA and creates the organisation", async ({ browser }) => {
+test("J1 an administrator onboards with MFA and creates the organisation", async ({ browser }) => {
   const page = await signIn(browser, s.admin!);
   await expect(page).toHaveURL(/\/onboarding\/profile/);
   await page.getByLabel("Full name").fill("E2E Admin");
@@ -52,7 +52,7 @@ test("AC1 an administrator onboards with MFA and creates the organisation", asyn
   await page.context().close();
 });
 
-test("AC2 the administrator sets up a client, engagement, team and entity", async ({ browser }) => {
+test("J2 the administrator sets up a client, engagement, team and entity", async ({ browser }) => {
   const page = await signIn(browser, s.admin!);
   await navTo(page, "Clients");
   await page.getByRole("button", { name: "New client" }).click();
@@ -93,7 +93,7 @@ test("AC2 the administrator sets up a client, engagement, team and entity", asyn
   await page.context().close();
 });
 
-test("AC3 the preparer creates a period, uploads evidence and requests a lock", async ({ browser }) => {
+test("J3 the preparer creates a period, uploads evidence and requests a lock", async ({ browser }) => {
   const page = await signIn(browser, s.prep!);
   await page.goto(s.engagementUrl!);
   await page.getByRole("button", { name: "New period" }).click();
@@ -130,7 +130,7 @@ test("AC3 the preparer creates a period, uploads evidence and requests a lock", 
   await page.context().close();
 });
 
-test("AC4 the reviewer raises a query, which blocks completion until answered and resolved", async ({ browser }) => {
+test("J4 the reviewer raises a query, which blocks completion until answered and resolved", async ({ browser }) => {
   const rev = await signIn(browser, s.rev!);
   await navTo(rev, "Reviews and approvals");
   await rev.getByRole("link", { name: /Lock period: FY2026/ }).click();
@@ -167,7 +167,7 @@ test("AC4 the reviewer raises a query, which blocks completion until answered an
   await rev.context().close();
 });
 
-test("AC5 approval needs MFA, locks the period and freezes the record", async ({ browser }) => {
+test("J5 approval needs MFA, locks the period and freezes the record", async ({ browser }) => {
   const page = await signIn(browser, s.appr!);
   await page.goto(s.reviewUrl!);
   await page.getByRole("button", { name: "Approve" }).click();
@@ -197,7 +197,7 @@ test("AC5 approval needs MFA, locks the period and freezes the record", async ({
   await prep.context().close();
 });
 
-test("AC6 ethical walls: an organisation member outside the engagement sees none of its data", async ({ browser }) => {
+test("J6 ethical walls: an organisation member outside the engagement sees none of its data", async ({ browser }) => {
   const page = await signIn(browser, s.outsider!);
   await page.goto(s.periodUrl!);
   await expect(page.getByText("Period not found")).toBeVisible();
@@ -211,7 +211,7 @@ test("AC6 ethical walls: an organisation member outside the engagement sees none
   await page.context().close();
 });
 
-test("AC7 the audit log records the journey and exports to CSV", async ({ browser }) => {
+test("J7 the audit log records the journey and exports to CSV", async ({ browser }) => {
   const page = await signIn(browser, s.admin!);
   await navTo(page, "Audit log");
   await page.getByLabel("Record type").selectOption("review_items");
@@ -230,7 +230,7 @@ test("AC7 the audit log records the journey and exports to CSV", async ({ browse
   await page.context().close();
 });
 
-test("AC8 every navigation item opens a working screen (no placeholders)", async ({ browser }) => {
+test("J8 every navigation item opens a working screen (no placeholders)", async ({ browser }) => {
   const page = await signIn(browser, s.admin!);
   const nav = page.getByRole("navigation", { name: "Main" });
   const labels = await nav.getByRole("link").allTextContents();
