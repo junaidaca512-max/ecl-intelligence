@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
+import { cloneElement, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
   type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 function cx(...c: (string | false | null | undefined)[]) {
@@ -29,13 +29,19 @@ export function Button({ variant = "primary", busy, className, children, ...rest
 }
 
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
+  // The label names only the control; the hint and error are linked as its description.
+  const id = useId();
+  const describedBy = hint || error ? `${id}-d` : undefined;
+  const control = isValidElement<{ id?: string; "aria-describedby"?: string; "aria-invalid"?: boolean }>(children)
+    ? cloneElement(children, { id: children.props.id ?? id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })
+    : children;
   return (
-    <label className="block text-sm">
-      <span className="mb-1 block font-medium text-slate-700">{label}</span>
-      {children}
-      {hint && !error && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
-      {error && <span className="mt-1 block text-xs text-red-700">{error}</span>}
-    </label>
+    <div className="block text-sm">
+      <label htmlFor={isValidElement<{ id?: string }>(children) ? (children.props.id ?? id) : undefined} className="mb-1 block font-medium text-slate-700">{label}</label>
+      {control}
+      {hint && !error && <span id={describedBy} className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {error && <span id={describedBy} className="mt-1 block text-xs text-red-700">{error}</span>}
+    </div>
   );
 }
 

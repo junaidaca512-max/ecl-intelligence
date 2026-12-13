@@ -136,6 +136,7 @@ export type Comment = {
   parent_id: string | null;
   kind: "comment" | "query" | "response";
   body: string;
+  author_id: string;
   author_name: string;
   created_at: string;
   resolved_at: string | null;

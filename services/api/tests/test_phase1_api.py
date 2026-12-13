@@ -106,10 +106,12 @@ async def test_entities(api, users):
                                   json={"legal_name": "Alpha Trading LLC", "jurisdiction": "AE",
                                         "functional_currency": "AED", "fiscal_year_end_month": 12}), 201)["id"]
     r = await api.post(f"/api/clients/{S['clientA']}/entities", headers=users["preparer"].h(),
-                       json={"legal_name": "X", "jurisdiction": "AE", "functional_currency": "AED", "fiscal_year_end_month": 12})
+                       json={"legal_name": "X", "jurisdiction": "AE", "functional_currency": "AED",
+                             "fiscal_year_end_month": 12})
     assert r.status_code == 403
     r = await api.post(f"/api/clients/{S['clientA']}/entities", headers=users["manager"].h(),
-                       json={"legal_name": "Bad", "jurisdiction": "AE", "functional_currency": "XXX", "fiscal_year_end_month": 12})
+                       json={"legal_name": "Bad", "jurisdiction": "AE", "functional_currency": "XXX",
+                             "fiscal_year_end_month": 12})
     assert r.status_code == 422, "unknown currency is rejected"
     entity_b = {"legal_name": "Beta Finance PJSC", "jurisdiction": "PK", "functional_currency": "PKR",
                 "fiscal_year_end_month": 6}
@@ -153,7 +155,8 @@ async def test_period_and_lock_workflow(api, users):
     assert bad.status_code == 422
 
     S["item"] = ok(await api.post("/api/reviews", headers=prep.h(), json={
-        "engagement_id": S["engA"], "object_type": "period_lock", "object_id": S["period"], "title": "Lock FY2026"}), 201)["id"]
+        "engagement_id": S["engA"], "object_type": "period_lock", "object_id": S["period"],
+        "title": "Lock FY2026"}), 201)["id"]
     item = ok(await api.get(f"/api/reviews/{S['item']}", headers=prep.h()))
     assert item["actions"][:1] == ["submit"] and item["reviewer_candidates"][0]["user_id"] == rev.id
 

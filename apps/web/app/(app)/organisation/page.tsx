@@ -109,7 +109,7 @@ export default function OrganisationPage() {
           </Card>
         )}
       </div>
-      <InviteModal open={inviteOpen} onClose={() => setInviteOpen(false)} tenantId={t.id} onDone={() => { setInviteOpen(false); members.reload(); }} />
+      <InviteModal open={inviteOpen} onClose={() => setInviteOpen(false)} tenantId={t.id} onDone={() => members.reload()} />
     </>
   );
 }

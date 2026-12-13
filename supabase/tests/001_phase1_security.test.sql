@@ -238,38 +238,38 @@ select lives_ok($$select app.create_reporting_period('40000000-0000-4000-a000-00
 select throws_ok($$update app.reporting_periods set status = 'locked'$$, '42501', null,
                  'preparer cannot change period status directly');
 select lives_ok($$select app.create_review_item('40000000-0000-4000-a000-000000000001', 'period_lock',
-                   (select id from app.reporting_periods where label = 'FY2026'), 'Lock FY2026')$$,
+                   (select id from app.reporting_periods where tenant_id::text like '10000000-0000-4000-a000-%' and label = 'FY2026'), 'Lock FY2026')$$,
                 'preparer raises a period lock request');
 select throws_ok($$select app.create_review_item('40000000-0000-4000-a000-000000000001', 'period_lock',
-                   (select id from app.reporting_periods where label = 'FY2026'), 'Lock FY2026 again')$$,
+                   (select id from app.reporting_periods where tenant_id::text like '10000000-0000-4000-a000-%' and label = 'FY2026'), 'Lock FY2026 again')$$,
                  '22023', null, 'only one open review item per period');
-select throws_ok($$select app.submit_review((select id from app.review_items where title = 'Lock FY2026'),
+select throws_ok($$select app.submit_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'),
                    '00000000-0000-4000-a000-0000000000c1')$$, '22023', null, 'preparer cannot nominate themselves as reviewer');
-select throws_ok($$select app.submit_review((select id from app.review_items where title = 'Lock FY2026'),
+select throws_ok($$select app.submit_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'),
                    '00000000-0000-4000-a000-0000000000f1')$$, '22023', null, 'reviewer must hold the reviewer role');
-select lives_ok($$select app.submit_review((select id from app.review_items where title = 'Lock FY2026'),
+select lives_ok($$select app.submit_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'),
                   '00000000-0000-4000-a000-0000000000d1', 'Ready for review')$$, 'preparer submits to the reviewer');
-select is((select length(content_sha256) from app.review_items where title = 'Lock FY2026'), 64,
+select is((select length(content_sha256) from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'), 64,
           'submission freezes the content with a SHA-256 hash');
-select throws_ok($$select app.update_reporting_period((select id from app.reporting_periods where label = 'FY2026'),
+select throws_ok($$select app.update_reporting_period((select id from app.reporting_periods where tenant_id::text like '10000000-0000-4000-a000-%' and label = 'FY2026'),
                    'FY2026x', '2026-01-01', '2026-12-31')$$, '22023', null, 'a period under review cannot be edited');
 reset role;
 
 -- Approver cannot approve before the reviewer has reviewed
 select tests.login('00000000-0000-4000-a000-0000000000e1', 'aal2');
 set local role authenticated;
-select throws_ok($$select app.approve_review((select id from app.review_items where title = 'Lock FY2026'))$$,
+select throws_ok($$select app.approve_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'))$$,
                  '22023', null, 'approval needs the item to be in review');
 reset role;
 
 select tests.login('00000000-0000-4000-a000-0000000000d1');
 set local role authenticated;
-select lives_ok($$select app.start_review((select id from app.review_items where title = 'Lock FY2026'))$$,
+select lives_ok($$select app.start_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'))$$,
                 'reviewer takes the item into review');
 select lives_ok($$insert into app.review_comments (review_item_id, tenant_id, client_id, kind, body, author_id)
                   select id, tenant_id, client_id, 'query', 'Why is the comparative missing?', '00000000-0000-4000-a000-0000000000d1'
-                  from app.review_items where title = 'Lock FY2026'$$, 'reviewer raises a query');
-select throws_ok($$select app.complete_review((select id from app.review_items where title = 'Lock FY2026'), 'OK')$$,
+                  from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'$$, 'reviewer raises a query');
+select throws_ok($$select app.complete_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'), 'OK')$$,
                  '22023', null, 'review cannot complete with an open query');
 select throws_ok($$select app.resolve_query((select id from app.review_comments where kind = 'query'))$$,
                  '22023', null, 'a query needs a response before resolution');
@@ -289,30 +289,30 @@ select tests.login('00000000-0000-4000-a000-0000000000d1');
 set local role authenticated;
 select lives_ok($$select app.resolve_query((select id from app.review_comments where kind = 'query'))$$,
                 'reviewer resolves the answered query');
-select lives_ok($$select app.complete_review((select id from app.review_items where title = 'Lock FY2026'), 'Period set-up agreed')$$,
+select lives_ok($$select app.complete_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'), 'Period set-up agreed')$$,
                 'reviewer completes the review');
 -- reviewer also holds the approver role, but the tenant requires three distinct people
-select throws_ok($$select app.approve_review((select id from app.review_items where title = 'Lock FY2026'))$$,
+select throws_ok($$select app.approve_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'))$$,
                  '42501', null, 'reviewer cannot also approve when three sign-offs are required');
 reset role;
 
 select tests.login('00000000-0000-4000-a000-0000000000c1', 'aal2');
 set local role authenticated;
-select throws_ok($$select app.approve_review((select id from app.review_items where title = 'Lock FY2026'))$$,
+select throws_ok($$select app.approve_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'))$$,
                  '42501', null, 'preparer cannot approve their own work');
 reset role;
 
 select tests.login('00000000-0000-4000-a000-0000000000e1', 'aal1');
 set local role authenticated;
-select throws_ok($$select app.approve_review((select id from app.review_items where title = 'Lock FY2026'))$$,
+select throws_ok($$select app.approve_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'))$$,
                  '42501', null, 'approval without MFA is refused');
 reset role;
 
 select tests.login('00000000-0000-4000-a000-0000000000e1', 'aal2');
 set local role authenticated;
-select lives_ok($$select app.approve_review((select id from app.review_items where title = 'Lock FY2026'), 'Approved')$$,
+select lives_ok($$select app.approve_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'), 'Approved')$$,
                 'approver with MFA approves');
-select is((select status::text from app.reporting_periods where label = 'FY2026'), 'locked',
+select is((select status::text from app.reporting_periods where tenant_id::text like '10000000-0000-4000-a000-%' and label = 'FY2026'), 'locked',
           'approval locks the period');
 select is((select array_agg(e.to_status::text order by e.id) from app.review_events e
            join app.review_items r on r.id = e.review_item_id where r.title = 'Lock FY2026'),
@@ -321,24 +321,24 @@ reset role;
 
 select tests.login('00000000-0000-4000-a000-0000000000c1');
 set local role authenticated;
-select throws_ok($$select app.update_reporting_period((select id from app.reporting_periods where label = 'FY2026'),
+select throws_ok($$select app.update_reporting_period((select id from app.reporting_periods where tenant_id::text like '10000000-0000-4000-a000-%' and label = 'FY2026'),
                    'FY2026x', '2026-01-01', '2026-12-31')$$, '22023', null, 'a locked period cannot be edited');
 reset role;
 
 -- Immutability holds even for the database owner
-select throws_ok($$update app.review_items set title = 'tampered' where title = 'Lock FY2026'$$,
+select throws_ok($$update app.review_items set title = 'tampered' where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'$$,
                  'P0001', null, 'an approved review item cannot be changed, even by the owner');
-select throws_ok($$delete from app.review_items where title = 'Lock FY2026'$$,
+select throws_ok($$delete from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'$$,
                  'P0001', null, 'an approved review item cannot be deleted, even by the owner');
-select throws_ok($$update app.reporting_periods set label = 'tampered' where label = 'FY2026'$$,
+select throws_ok($$update app.reporting_periods set label = 'tampered' where tenant_id::text like '10000000-0000-4000-a000-%' and label = 'FY2026'$$,
                  'P0001', null, 'a locked period cannot be edited, even by the owner');
-select throws_ok($$update app.reporting_periods set status = 'open' where label = 'FY2026'$$,
+select throws_ok($$update app.reporting_periods set status = 'open' where tenant_id::text like '10000000-0000-4000-a000-%' and label = 'FY2026'$$,
                  'P0001', null, 'period status cannot move outside an approved review');
 
 -- Client viewer sees the approved item but none of the review discussion
 select tests.login('00000000-0000-4000-a000-000000000011');
 set local role authenticated;
-select is((select count(*)::int from app.review_items where title = 'Lock FY2026'), 1,
+select is((select count(*)::int from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026'), 1,
           'client viewer sees the approved item');
 select is((select count(*)::int from app.review_comments), 0, 'client viewer cannot read review comments');
 select is((select count(*)::int from app.review_events), 0, 'client viewer cannot read review history');
@@ -348,58 +348,58 @@ reset role;
 select tests.login('00000000-0000-4000-a000-0000000000c1');
 set local role authenticated;
 select lives_ok($$select app.create_review_item('40000000-0000-4000-a000-000000000001', 'period_reopen',
-                   (select id from app.reporting_periods where label = 'FY2026'), 'Reopen FY2026')$$, 'preparer raises a reopen request');
-select lives_ok($$select app.submit_review((select id from app.review_items where title = 'Reopen FY2026'),
+                   (select id from app.reporting_periods where tenant_id::text like '10000000-0000-4000-a000-%' and label = 'FY2026'), 'Reopen FY2026')$$, 'preparer raises a reopen request');
+select lives_ok($$select app.submit_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Reopen FY2026'),
                   '00000000-0000-4000-a000-0000000000d1')$$, 'submitted');
 reset role;
 update app.tenants set min_distinct_signoffs = 2 where id = '10000000-0000-4000-a000-000000000001';
 select tests.login('00000000-0000-4000-a000-0000000000d1', 'aal2');
 set local role authenticated;
-select lives_ok($$select app.start_review((select id from app.review_items where title = 'Reopen FY2026'))$$, 'in review');
-select lives_ok($$select app.complete_review((select id from app.review_items where title = 'Reopen FY2026'), 'Agreed')$$, 'reviewed');
-select lives_ok($$select app.approve_review((select id from app.review_items where title = 'Reopen FY2026'))$$,
+select lives_ok($$select app.start_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Reopen FY2026'))$$, 'in review');
+select lives_ok($$select app.complete_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Reopen FY2026'), 'Agreed')$$, 'reviewed');
+select lives_ok($$select app.approve_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Reopen FY2026'))$$,
                 'with two sign-offs allowed, the reviewer can approve');
 reset role;
-select is((select count(*)::int from app.audit_log where action = 'SOD_EXCEPTION'), 1,
+select is((select count(*)::int from app.audit_log where tenant_id::text like '10000000-0000-4000-a000-%' and action = 'SOD_EXCEPTION'), 1,
           'the two-sign-off approval is logged as a segregation exception');
-select is((select status::text from app.reporting_periods where label = 'FY2026'), 'open', 'approved reopen opens the period');
+select is((select status::text from app.reporting_periods where tenant_id::text like '10000000-0000-4000-a000-%' and label = 'FY2026'), 'open', 'approved reopen opens the period');
 
 -- Returned and rejected paths
 select tests.login('00000000-0000-4000-a000-0000000000c1');
 set local role authenticated;
 select lives_ok($$select app.create_review_item('40000000-0000-4000-a000-000000000001', 'period_lock',
-                   (select id from app.reporting_periods where label = 'FY2026'), 'Lock FY2026 v2')$$, 'new lock request (version 2)');
-select is((select object_version from app.review_items where title = 'Lock FY2026 v2'), 2, 'a new request gets the next version number');
-select lives_ok($$select app.submit_review((select id from app.review_items where title = 'Lock FY2026 v2'),
+                   (select id from app.reporting_periods where tenant_id::text like '10000000-0000-4000-a000-%' and label = 'FY2026'), 'Lock FY2026 v2')$$, 'new lock request (version 2)');
+select is((select object_version from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026 v2'), 2, 'a new request gets the next version number');
+select lives_ok($$select app.submit_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026 v2'),
                   '00000000-0000-4000-a000-0000000000d1')$$, 'submitted');
 reset role;
 select tests.login('00000000-0000-4000-a000-0000000000d1');
 set local role authenticated;
-select throws_ok($$select app.return_review((select id from app.review_items where title = 'Lock FY2026 v2'), ' ')$$,
+select throws_ok($$select app.return_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026 v2'), ' ')$$,
                  '22023', null, 'returning needs a reason');
-select lives_ok($$select app.return_review((select id from app.review_items where title = 'Lock FY2026 v2'), 'Add the comparative')$$,
+select lives_ok($$select app.return_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026 v2'), 'Add the comparative')$$,
                 'reviewer returns for amendment');
 reset role;
 select tests.login('00000000-0000-4000-a000-0000000000c1');
 set local role authenticated;
-select lives_ok($$select app.submit_review((select id from app.review_items where title = 'Lock FY2026 v2'),
+select lives_ok($$select app.submit_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026 v2'),
                   '00000000-0000-4000-a000-0000000000d1')$$, 'preparer resubmits after amendment');
 reset role;
 select tests.login('00000000-0000-4000-a000-0000000000d1');
 set local role authenticated;
-select lives_ok($$select app.reject_review((select id from app.review_items where title = 'Lock FY2026 v2'), 'Wrong period')$$,
+select lives_ok($$select app.reject_review((select id from app.review_items where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026 v2'), 'Wrong period')$$,
                 'reviewer rejects');
 reset role;
-select throws_ok($$update app.review_items set status = 'draft' where title = 'Lock FY2026 v2'$$,
+select throws_ok($$update app.review_items set status = 'draft' where tenant_id::text like '10000000-0000-4000-a000-%' and title = 'Lock FY2026 v2'$$,
                  'P0001', null, 'a rejected item is final');
 
 -- =====================================================================
 -- 5. Audit trail (P1-AC4) and append-only logs
 -- =====================================================================
-select ok((select count(*) from app.audit_log where table_name = 'reporting_periods' and action = 'UPDATE'
+select ok((select count(*) from app.audit_log where tenant_id::text like '10000000-0000-4000-a000-%' and table_name = 'reporting_periods' and action = 'UPDATE'
            and before->>'status' = 'open' and after->>'status' = 'locked') = 1,
           'the period lock is in the audit log with before and after values');
-select ok((select count(*) from app.audit_log where table_name = 'review_items'
+select ok((select count(*) from app.audit_log where tenant_id::text like '10000000-0000-4000-a000-%' and table_name = 'review_items'
            and actor_id = '00000000-0000-4000-a000-0000000000e1') >= 1, 'the approver is recorded as actor');
 select throws_ok($$delete from app.audit_log$$, 'P0001', null, 'audit log rows cannot be deleted, even by the owner');
 select throws_ok($$update app.audit_log set action = 'x'$$, 'P0001', null, 'audit log rows cannot be updated');

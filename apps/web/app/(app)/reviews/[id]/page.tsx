@@ -98,7 +98,7 @@ function ActionModal({ item, action, onClose, onDone }: { item: ReviewItem; acti
     <Modal open title={meta.title} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-4">
         {error && <Alert>{error}</Alert>}
-        {needsMfa && <Alert kind="warning">Approval needs a session verified with your authenticator app. <Link className="underline" href="/mfa">Verify now</Link>.</Alert>}
+        {needsMfa && <Alert kind="warning">Approval needs a session verified with your authenticator app. <Link className="underline" href={`/mfa?next=/reviews/${item.id}`}>Verify now</Link>.</Alert>}
         {meta.help && <p className="text-sm text-slate-600">{meta.help}</p>}
         {action === "submit" && (
           <Field label="Reviewer" hint="Reviewers on this engagement, excluding you.">
@@ -123,6 +123,10 @@ function ActionModal({ item, action, onClose, onDone }: { item: ReviewItem; acti
 }
 
 function Comments({ item, onChange }: { item: ReviewItem; onChange: () => void }) {
+  const { me } = useSession();
+  // Mirrors the server rule: the query author, the reviewer or an approver (not the preparer) may resolve.
+  const canResolve = (c: Comment) => c.author_id === me?.id || (me?.id !== item.preparer_id &&
+    ((item.my_roles ?? []).includes("approver") || (item.reviewer_id === me?.id && (item.my_roles ?? []).includes("reviewer"))));
   const canComment = (item.actions ?? []).includes("comment");
   const comments = item.comments ?? [];
   const top = comments.filter((c) => !c.parent_id);
@@ -137,7 +141,7 @@ function Comments({ item, onChange }: { item: ReviewItem; onChange: () => void }
         {top.map((c) => (
           <div key={c.id} className="rounded-md border border-slate-200 p-3">
             <CommentBody c={c} />
-            {c.kind === "query" && !c.resolved_at && canComment && replies(c.id).some((x) => x.kind === "response") && (
+            {c.kind === "query" && !c.resolved_at && canComment && canResolve(c) && replies(c.id).some((x) => x.kind === "response") && (
               <ResolveButton id={c.id} onDone={onChange} />
             )}
             <div className="mt-2 grid gap-2 border-l-2 border-slate-100 pl-3">
