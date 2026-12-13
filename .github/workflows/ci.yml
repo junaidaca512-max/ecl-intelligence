@@ -1,0 +1,51 @@
+name: ci
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.6.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Start local Supabase (no cloud project, no keys leave the runner)
+        run: supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - run: ./scripts/dev_db_setup.sh
+      - name: Install API
+        working-directory: services/api
+        run: python -m venv .venv && .venv/bin/pip install -q -e '.[test]' pip-audit
+      - name: Install web
+        working-directory: apps/web
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Configure local env files
+        run: |
+          eval "$(supabase status -o env | sed 's/^/export /')"
+          sed -e "s|<from \`supabase status\`: Publishable key>|$PUBLISHABLE_KEY|" -e "s|<from \`supabase status\`: Secret key>|$SECRET_KEY|" services/api/.env.example > services/api/.env
+          sed -e "s|<from \`supabase status\`: Publishable key>|$PUBLISHABLE_KEY|" apps/web/.env.example > apps/web/.env.local
+      - name: Build web and start API and web
+        run: |
+          (cd apps/web && NEXT_TELEMETRY_DISABLED=1 npx next build)
+          (cd services/api && nohup .venv/bin/uvicorn ecl_api.main:app --port 8000 > /tmp/api.log 2>&1 &)
+          (cd apps/web && nohup npx next start -p 3000 > /tmp/web.log 2>&1 &)
+          sleep 8 && curl -sf localhost:8000/health && curl -sf -o /dev/null localhost:3000/login
+      - name: Run all Phase 1 suites
+        env: { E2E_CHANNEL: chromium }
+        run: ./scripts/test_all.sh
+      - name: Repository secret scan
+        run: "! git grep -nE 'sb_secret_[A-Za-z0-9_-]{8,}|eyJhbGci[A-Za-z0-9_-]{20,}|BEGIN (RSA|EC|OPENSSH) PRIVATE KEY'"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase1-test-results
+          path: |
+            docs/test-results/
+            apps/web/playwright-report/
+            /tmp/api.log
+            /tmp/web.log
